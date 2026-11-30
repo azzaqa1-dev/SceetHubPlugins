@@ -1,123 +1,112 @@
 return function(api)
+    local pluginName = "PostFX"
+    local saved = api.LoadData(pluginName) or {}
     local Lighting = game:GetService("Lighting")
-    local Players = api.Players or game:GetService("Players")
-    local RunService = api.RunService or game:GetService("RunService")
+    local RunService = api.RunService
     local Camera = workspace.CurrentCamera
 
     local tab = api.CreateTab("PostFX")
     local panel = api.CreatePanel(tab, "POST-PROCESSING & CAMERA", 320, 640)
 
-    local origFOV = Camera and Camera.FieldOfView or 70
-    local targetFOV = origFOV
-    local lockFOV = false
-    local noFlash = false
+    local config = {
+        ccEnabled = saved.ccEnabled or false,
+        bloomEnabled = saved.bloomEnabled or false,
+        noFlash = saved.noFlash or false,
+        lockFOV = saved.lockFOV or false,
+        targetFOV = saved.targetFOV or 70,
+        preset = saved.preset or "Clean / Neutral"
+    }
 
-    -- Создаём собственные эффекты пост-обработки
+    local origFOV = Camera and Camera.FieldOfView or 70
+
     local cc = Instance.new("ColorCorrectionEffect")
-    cc.Name = "SCEEThub_ColorCorrection"
-    cc.Enabled = false
+    cc.Name = "SCEEthub_ColorCorrection"
+    cc.Enabled = config.ccEnabled
     cc.Parent = Lighting
 
     local bloom = Instance.new("BloomEffect")
-    bloom.Name = "SCEEThub_Bloom"
-    bloom.Enabled = false
-    bloom.Intensity = 0.6
-    bloom.Size = 24
-    bloom.Threshold = 1.2
+    bloom.Name = "SCEEthub_Bloom"
+    bloom.Enabled = config.bloomEnabled
     bloom.Parent = Lighting
 
-    -- Пресеты цветокоррекции (Saturation, Contrast, TintColor)
     local colorPresets = {
-        {"Clean / Neutral",   0,     0,    Color3.fromRGB(255, 255, 255)},
-        {"Vibrant Boost",     0.45,  0.15, Color3.fromRGB(255, 250, 245)},
-        {"Cold Steel",       -0.25,  0.2,  Color3.fromRGB(200, 225, 255)},
-        {"Warm Cinema",       0.2,   0.15, Color3.fromRGB(255, 225, 190)},
-        {"Noir (B&W)",       -1.0,   0.35, Color3.fromRGB(240, 240, 240)},
-        {"Deep Contrast",     0.15,  0.45, Color3.fromRGB(255, 255, 255)},
-        {"Nightvision Green",-0.4,   0.3,  Color3.fromRGB(110, 255, 130)},
-        {"Crimson Rage",      0.3,   0.25, Color3.fromRGB(255, 150, 150)},
+        {"Clean / Neutral", 0, 0, Color3.fromRGB(255, 255, 255)},
+        {"Vibrant Boost", 0.45, 0.15, Color3.fromRGB(255, 250, 245)},
+        {"Cold Steel", -0.25, 0.2, Color3.fromRGB(200, 225, 255)},
+        {"Warm Cinema", 0.2, 0.15, Color3.fromRGB(255, 225, 190)},
+        {"Noir (B&W)", -1.0, 0.35, Color3.fromRGB(240, 240, 240)},
+        {"Deep Contrast", 0.15, 0.45, Color3.fromRGB(255, 255, 255)},
+        {"Nightvision Green", -0.4, 0.3, Color3.fromRGB(110, 255, 130)},
+        {"Crimson Rage", 0.3, 0.25, Color3.fromRGB(255, 150, 150)},
     }
 
-    api.CreateCheckbox(panel, "Enable Color Correction", false, function(v)
-        cc.Enabled = v
-        api.Log("PostFX -> ColorCorrection: " .. tostring(v))
+    local function applyPreset(name)
+        for _, p in ipairs(colorPresets) do
+            if p[1] == name then
+                cc.Saturation = p[2]
+                cc.Contrast = p[3]
+                cc.TintColor = p[4]
+                config.preset = name
+                api.SaveData(pluginName, config)
+                break
+            end
+        end
+    end
+
+    api.CreateCheckbox(panel, "Enable Color Correction", config.ccEnabled, function(v)
+        config.ccEnabled = v; cc.Enabled = v; api.SaveData(pluginName, config)
     end)
 
     for _, p in ipairs(colorPresets) do
         api.CreateButton(panel, "Filter: " .. p[1], function()
-            cc.Enabled = true
-            cc.Saturation = p[2]
-            cc.Contrast = p[3]
-            cc.TintColor = p[4]
-            api.Log("PostFX Filter -> " .. p[1])
+            cc.Enabled = true; config.ccEnabled = true; applyPreset(p[1])
         end)
     end
 
-    api.CreateCheckbox(panel, "Enable Neon Bloom", false, function(v)
-        bloom.Enabled = v
-        api.Log("PostFX -> Bloom: " .. tostring(v))
+    api.CreateCheckbox(panel, "Enable Neon Bloom", config.bloomEnabled, function(v)
+        config.bloomEnabled = v; bloom.Enabled = v; api.SaveData(pluginName, config)
     end)
 
-    api.CreateCheckbox(panel, "Anti-Blind / No Blur", false, function(v)
-        noFlash = v
-        api.Log("PostFX -> Anti-Blind: " .. tostring(v))
+    api.CreateCheckbox(panel, "Anti-Blind / No Blur", config.noFlash, function(v)
+        config.noFlash = v; api.SaveData(pluginName, config)
     end)
 
-    -- Управление углом обзора (FOV)
-    api.CreateCheckbox(panel, "Lock Custom FOV", false, function(v)
-        lockFOV = v
-        if not v and workspace.CurrentCamera then
-            workspace.CurrentCamera.FieldOfView = origFOV
-        end
+    api.CreateCheckbox(panel, "Lock Custom FOV", config.lockFOV, function(v)
+        config.lockFOV = v
+        if not v and Camera then Camera.FieldOfView = origFOV end
+        api.SaveData(pluginName, config)
     end)
 
-    local fovSteps = {70, 85, 95, 105, 120}
-    for _, val in ipairs(fovSteps) do
-        api.CreateButton(panel, string.format("Set FOV -> %d°", val), function()
-            targetFOV = val
-            lockFOV = true
-            if workspace.CurrentCamera then
-                workspace.CurrentCamera.FieldOfView = val
-            end
-            api.Log("Camera FOV -> " .. val)
-        end)
-    end
-
-    api.CreateButton(panel, "[Action] Reset All PostFX", function()
-        cc.Enabled = false
-        bloom.Enabled = false
-        lockFOV = false
-        noFlash = false
-        if workspace.CurrentCamera then
-            workspace.CurrentCamera.FieldOfView = origFOV
-        end
-        api.Log("PostFX -> Restored Defaults")
+    api.CreateSlider(panel, "Custom FOV", 50, 120, config.targetFOV, function(v)
+        config.targetFOV = v
+        if config.lockFOV and Camera then Camera.FieldOfView = v end
+        api.SaveData(pluginName, config)
     end)
 
     local renderConn = RunService.RenderStepped:Connect(function()
-        if lockFOV and workspace.CurrentCamera then
-            workspace.CurrentCamera.FieldOfView = targetFOV
-        end
-
-        if noFlash then
+        if config.lockFOV and Camera then Camera.FieldOfView = config.targetFOV end
+        if config.noFlash then
             for _, obj in ipairs(Lighting:GetChildren()) do
-                if obj ~= cc and obj ~= bloom then
-                    if obj:IsA("BlurEffect") or obj:IsA("ColorCorrectionEffect") then
-                        obj.Enabled = false
-                    end
+                if obj ~= cc and obj ~= bloom and (obj:IsA("BlurEffect") or obj:IsA("ColorCorrectionEffect")) then
+                    obj.Enabled = false
                 end
             end
         end
     end)
 
-    if api.RegisterCleanup then
-        api.RegisterCleanup(function()
-            renderConn:Disconnect()
-            if cc and cc.Parent then cc:Destroy() end
-            if bloom and bloom.Parent then bloom:Destroy() end
-            if workspace.CurrentCamera then
-                workspace.CurrentCamera.FieldOfView = origFOV
-            end
-        end)
+    applyPreset(config.preset)
+
+    api.onLoad = function(data)
+        config = data
+        cc.Enabled = config.ccEnabled
+        bloom.Enabled = config.bloomEnabled
+        applyPreset(config.preset)
     end
+
+    api.RegisterCleanup(function()
+        renderConn:Disconnect()
+        cc:Destroy()
+        bloom:Destroy()
+        if Camera then Camera.FieldOfView = origFOV end
+    end)
 end

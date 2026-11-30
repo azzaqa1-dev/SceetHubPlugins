@@ -1,25 +1,23 @@
 return function(api)
+    local pluginName = "Killfeed"
+    local saved = api.LoadData(pluginName) or {}
+    
     local tab = api.CreateTab("Killfeed")
     local panel = api.CreatePanel(tab, "KILLFEED BANNER", 250, 220)
 
     local config = {
-        enabled = false,
-        lifeTime = 4.0,
-        maxItems = 5,
-        yOffset = 45,
-        accentColor = api.Theme.Accent
+        enabled = saved.enabled or false,
+        lifeTime = saved.lifeTime or 4.0,
+        maxItems = saved.maxItems or 5,
+        yOffset = saved.yOffset or 45,
+        accentColor = saved.accentColor or api.Theme.Accent
     }
 
-    api.CreateCheckbox(panel, "Enable Killfeed", config.enabled, function(v) config.enabled = v end)
-    api.CreateSlider(panel, "Banner Time (sec)", 2, 10, 4, function(v) config.lifeTime = v end)
-    api.CreateSlider(panel, "Max Banners", 3, 8, 5, function(v) config.maxItems = v end)
-    api.CreateSlider(panel, "Top Offset", 20, 200, 45, function(v) config.yOffset = v end)
-    api.CreateColorPreset(panel, "Accent Strip", {
-        api.Theme.Accent,
-        Color3.fromRGB(255, 50, 80),
-        Color3.fromRGB(0, 255, 180),
-        Color3.fromRGB(0, 200, 255)
-    }, function(c) config.accentColor = c end)
+    api.CreateCheckbox(panel, "Enable Killfeed", config.enabled, function(v) config.enabled = v; api.SaveData(pluginName, config) end)
+    api.CreateSlider(panel, "Banner Time (sec)", 2, 10, config.lifeTime, function(v) config.lifeTime = v; api.SaveData(pluginName, config) end)
+    api.CreateSlider(panel, "Max Banners", 3, 8, config.maxItems, function(v) config.maxItems = v; api.SaveData(pluginName, config) end)
+    api.CreateSlider(panel, "Top Offset", 20, 200, config.yOffset, function(v) config.yOffset = v; api.SaveData(pluginName, config) end)
+    api.CreateColorPreset(panel, "Accent Strip", {api.Theme.Accent, Color3.fromRGB(255, 50, 80), Color3.fromRGB(0, 255, 180), Color3.fromRGB(0, 200, 255)}, function(c) config.accentColor = c; api.SaveData(pluginName, config) end)
 
     local Players = game:GetService("Players")
     local localPlayer = Players.LocalPlayer
@@ -29,36 +27,12 @@ return function(api)
         if not config.enabled then return end
         local killerName = localPlayer and localPlayer.DisplayName or "Player"
         local textStr = string.format("%s  [KILL]  %s (%dm)", killerName, victimName, math.floor(dist))
-
-        local bg = api.Drawing.new("Square")
-        bg.Filled = true
-        bg.Color = Color3.fromRGB(15, 15, 20)
-        bg.Transparency = 0.85
-
-        local strip = api.Drawing.new("Square")
-        strip.Filled = true
-        strip.Color = config.accentColor
-        strip.Transparency = 1
-
-        local txt = api.Drawing.new("Text")
-        txt.Text = textStr
-        txt.Size = 13
-        txt.Color = Color3.new(1, 1, 1)
-        txt.Outline = true
-
-        table.insert(banners, 1, {
-            bg = bg,
-            strip = strip,
-            txt = txt,
-            width = math.max(180, #textStr * 7.2),
-            startTime = os.clock()
-        })
-
+        local bg = api.Drawing.new("Square"); bg.Filled = true; bg.Color = Color3.fromRGB(15, 15, 20); bg.Transparency = 0.85
+        local strip = api.Drawing.new("Square"); strip.Filled = true; strip.Color = config.accentColor; strip.Transparency = 1
+        local txt = api.Drawing.new("Text"); txt.Text = textStr; txt.Size = 13; txt.Color = Color3.new(1,1,1); txt.Outline = true
+        table.insert(banners, 1, {bg = bg, strip = strip, txt = txt, width = math.max(180, #textStr * 7.2), startTime = os.clock()})
         if #banners > config.maxItems then
-            local old = table.remove(banners)
-            old.bg:Remove()
-            old.strip:Remove()
-            old.txt:Remove()
+            local old = table.remove(banners); old.bg:Remove(); old.strip:Remove(); old.txt:Remove()
         end
     end
 
@@ -83,49 +57,26 @@ return function(api)
     local renderConn = api.RunService.RenderStepped:Connect(function()
         local cam = api.Workspace.CurrentCamera
         if not cam then return end
-        local now = os.clock()
-        local screenW = cam.ViewportSize.X
-
+        local now = os.clock(); local screenW = cam.ViewportSize.X
         for i = #banners, 1, -1 do
-            local b = banners[i]
-            local age = now - b.startTime
+            local b = banners[i]; local age = now - b.startTime
             if age >= config.lifeTime or not config.enabled then
-                b.bg:Remove()
-                b.strip:Remove()
-                b.txt:Remove()
-                table.remove(banners, i)
+                b.bg:Remove(); b.strip:Remove(); b.txt:Remove(); table.remove(banners, i)
             else
                 local alpha = math.clamp((config.lifeTime - age) * 2, 0, 1)
-                local x = screenW - b.width - 20
-                local y = config.yOffset + (i - 1) * 28
-
-                b.bg.Visible = true
-                b.bg.Position = Vector2.new(x, y)
-                b.bg.Size = Vector2.new(b.width, 22)
-                b.bg.Transparency = 0.85 * alpha
-
-                b.strip.Visible = true
-                b.strip.Color = config.accentColor
-                b.strip.Position = Vector2.new(x + b.width - 3, y)
-                b.strip.Size = Vector2.new(3, 22)
-                b.strip.Transparency = alpha
-
-                b.txt.Visible = true
-                b.txt.Position = Vector2.new(x + 8, y + 4)
-                b.txt.Transparency = alpha
+                local x = screenW - b.width - 20; local y = config.yOffset + (i - 1) * 28
+                b.bg.Visible = true; b.bg.Position = Vector2.new(x, y); b.bg.Size = Vector2.new(b.width, 22); b.bg.Transparency = 0.85 * alpha
+                b.strip.Visible = true; b.strip.Color = config.accentColor; b.strip.Position = Vector2.new(x + b.width - 3, y); b.strip.Size = Vector2.new(3, 22); b.strip.Transparency = alpha
+                b.txt.Visible = true; b.txt.Position = Vector2.new(x + 8, y + 4); b.txt.Transparency = alpha
             end
         end
     end)
 
+    api.onLoad = function(data) config = data end
     api.RegisterCleanup(function()
-        renderConn:Disconnect()
-        addConn:Disconnect()
+        renderConn:Disconnect(); addConn:Disconnect()
         for _, c in pairs(hooked) do c:Disconnect() end
-        for _, b in ipairs(banners) do
-            b.bg:Remove()
-            b.strip:Remove()
-            b.txt:Remove()
-        end
+        for _, b in ipairs(banners) do b.bg:Remove(); b.strip:Remove(); b.txt:Remove() end
         table.clear(banners)
     end)
 end

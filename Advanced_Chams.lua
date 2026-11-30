@@ -1,13 +1,22 @@
 return function(api)
+    local pluginName = "Chams"
+    local saved = api.LoadData(pluginName) or {}
+    
     local tab = api.CreateTab("Chams")
     local panel = api.CreatePanel(tab, "CHAMS SETTINGS", 250, 300)
     
-    local config = { enabled = false, rainbow = false, color = api.Theme.Accent, mat = Enum.Material.ForceField, trans = 0 }
+    local config = {
+        enabled = saved.enabled or false,
+        rainbow = saved.rainbow or false,
+        color = saved.color or api.Theme.Accent,
+        mat = Enum.Material.ForceField,
+        trans = saved.trans or 0
+    }
     
-    api.CreateCheckbox(panel, "Enable Chams", false, function(v) config.enabled = v end)
-    api.CreateCheckbox(panel, "Rainbow Mode", false, function(v) config.rainbow = v end)
-    api.CreateColorPreset(panel, "Color", {api.Theme.Accent, Color3.new(1,1,1)}, function(c) config.color = c end)
-    api.CreateSlider(panel, "Transparency %", 0, 100, 0, function(v) config.trans = v / 100 end)
+    api.CreateCheckbox(panel, "Enable Chams", config.enabled, function(v) config.enabled = v; api.SaveData(pluginName, config) end)
+    api.CreateCheckbox(panel, "Rainbow Mode", config.rainbow, function(v) config.rainbow = v; api.SaveData(pluginName, config) end)
+    api.CreateColorPreset(panel, "Color", {api.Theme.Accent, Color3.new(1,1,1)}, function(c) config.color = c; api.SaveData(pluginName, config) end)
+    api.CreateSlider(panel, "Transparency %", 0, 100, config.trans * 100, function(v) config.trans = v / 100; api.SaveData(pluginName, config) end)
     
     local function applyChams(char)
         if not char then return end
@@ -27,4 +36,6 @@ return function(api)
             if p ~= api.Player and p.Character then applyChams(p.Character) end
         end
     end)
+
+    api.onLoad = function(data) config = data end
 end

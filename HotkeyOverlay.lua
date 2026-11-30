@@ -1,17 +1,19 @@
 return function(api)
+    local pluginName = "HotkeyOverlay"
+    local saved = api.LoadData(pluginName) or {}
+    
     local tab = api.CreateTab("Hotkey Overlay")
     local panel = api.CreatePanel(tab, "VISUAL BINDS", 250, 200)
 
     local config = {
-        enabled = true,
-        posX = 20,
-        posY = 200,
-        colorOn = api.Theme.Accent,
-        colorOff = Color3.fromRGB(150, 150, 150),
-        showUnbound = false -- Показывать ли функции без бинда
+        enabled = saved.enabled ~= false,
+        posX = saved.posX or 20,
+        posY = saved.posY or 200,
+        colorOn = saved.colorOn or api.Theme.Accent,
+        colorOff = saved.colorOff or Color3.fromRGB(150, 150, 150),
+        showUnbound = saved.showUnbound or false
     }
 
-    -- Создаем GUI для оверлея
     local parentGui = api.Player:WaitForChild("PlayerGui")
     local overlayGui = Instance.new("ScreenGui")
     overlayGui.Name = "SCEEThub_HotkeyOverlay"
@@ -25,18 +27,21 @@ return function(api)
     frame.Position = UDim2.new(0, config.posX, 0, config.posY)
     frame.BackgroundTransparency = 1
     frame.Parent = overlayGui
+    Instance.new("UIListLayout", frame).Padding = UDim.new(0, 4)
 
-    local layout = Instance.new("UIListLayout", frame)
-    layout.Padding = UDim.new(0, 4)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    api.CreateCheckbox(panel, "Enable Overlay", config.enabled, function(v)
+        config.enabled = v; frame.Visible = v; api.SaveData(pluginName, config)
+    end)
+    api.CreateSlider(panel, "X Position", 0, 1000, config.posX, function(v)
+        config.posX = v; frame.Position = UDim2.new(0, v, 0, config.posY); api.SaveData(pluginName, config)
+    end)
+    api.CreateSlider(panel, "Y Position", 0, 1000, config.posY, function(v)
+        config.posY = v; frame.Position = UDim2.new(0, config.posX, 0, v); api.SaveData(pluginName, config)
+    end)
+    api.CreateCheckbox(panel, "Show Unbound", config.showUnbound, function(v)
+        config.showUnbound = v; api.SaveData(pluginName, config)
+    end)
 
-    -- Настройки в меню ХУДа
-    api.CreateCheckbox(panel, "Enable Overlay", true, function(v) config.enabled = v; frame.Visible = v end)
-    api.CreateSlider(panel, "X Position", 0, 1000, 20, function(v) config.posX = v; frame.Position = UDim2.new(0, v, 0, config.posY) end)
-    api.CreateSlider(panel, "Y Position", 0, 1000, 200, function(v) config.posY = v; frame.Position = UDim2.new(0, config.posX, 0, v) end)
-    api.CreateCheckbox(panel, "Show Unbound", false, function(v) config.showUnbound = v end)
-
-    -- База всех доступных функций (можно расширять)
     local availableKeys = {
         {name = "Ragebot", stateKey = "rageEnabled"},
         {name = "ESP", stateKey = "espEnabled"},
@@ -47,8 +52,6 @@ return function(api)
     }
 
     local labels = {}
-
-    -- Создаем текстовые плашки для каждой функции
     for i, data in ipairs(availableKeys) do
         local text = Instance.new("TextLabel")
         text.Size = UDim2.new(1, 0, 0, 20)
@@ -60,45 +63,36 @@ return function(api)
         text.TextXAlignment = Enum.TextXAlignment.Left
         text.LayoutOrder = i
         text.Parent = frame
-        
-        local padding = Instance.new("UIPadding", text)
-        padding.PaddingLeft = UDim.new(0, 5)
-        
+        Instance.new("UIPadding", text).PaddingLeft = UDim.new(0, 5)
         labels[data.stateKey] = {label = text, data = data}
     end
 
-    -- Функция обновления текста
     local function UpdateOverlay()
         for stateKey, obj in pairs(labels) do
             local isEnabled = api.State[stateKey]
             local bind = api.State.keybinds[stateKey]
-            
             if bind then
                 local keyStr = tostring(bind.key):gsub("Enum.KeyCode.", "")
                 obj.label.Text = string.format("[%s] %s", keyStr, obj.data.name)
                 obj.label.TextColor3 = isEnabled and config.colorOn or config.colorOff
                 obj.label.Visible = true
             else
-                if config.showUnbound then
-                    obj.label.Text = string.format("[NONE] %s", obj.data.name)
-                    obj.label.TextColor3 = Color3.fromRGB(80, 80, 80)
-                    obj.label.Visible = true
-                else
-                    obj.label.Visible = false
-                end
+                obj.label.Text = string.format("[NONE] %s", obj.data.name)
+                obj.label.TextColor3 = Color3.fromRGB(80, 80, 80)
+                obj.label.Visible = config.showUnbound
             end
         end
     end
 
-    -- Обновляем оверлей каждый кадр (чтобы реагировал на включение/выключение)
     api.RunService.RenderStepped:Connect(function()
-        if config.enabled then
-            UpdateOverlay()
-        end
+        if config.enabled then UpdateOverlay() end
     end)
 
-    -- Очистка при выгрузке плагина
-    api.RegisterCleanup(function()
-        if overlayGui then overlayGui:Destroy() end
-    end)
+    api.onLoad = function(data)
+        config = data
+        frame.Position = UDim2.new(0, config.posX, 0, config.posY)
+        frame.Visible = config.enabled
+    end
+
+    api.RegisterCleanup(function() if overlayGui then overlayGui:Destroy() end end)
 end
