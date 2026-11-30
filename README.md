@@ -1,0 +1,2 @@
+# SceetHubPlugins
+JustPlugins
